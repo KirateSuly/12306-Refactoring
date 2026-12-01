@@ -44,6 +44,7 @@ public final class IdempotentParamExecuteHandler extends AbstractIdempotentExecu
 
     @Override
     protected IdempotentParamWrapper buildWrapper(ProceedingJoinPoint joinPoint) {
+        // key = 接口路径 + 用户ID + 参数摘要：同一用户对同一接口发同一份参数，才算重复
         String lockKey = String.format("idempotent:path:%s:currentUserId:%s:md5:%s", getServletPath(), getCurrentUserId(), calcArgsMD5(joinPoint));
         return IdempotentParamWrapper.builder().lockKey(lockKey).joinPoint(joinPoint).build();
     }
@@ -78,6 +79,7 @@ public final class IdempotentParamExecuteHandler extends AbstractIdempotentExecu
     public void handler(IdempotentParamWrapper wrapper) {
         String lockKey = wrapper.getLockKey();
         RLock lock = redissonClient.getLock(lockKey);
+        // 非阻塞抢锁：抢不到说明同一请求正在处理，直接拒绝
         if (!lock.tryLock()) {
             throw new ClientException(wrapper.getIdempotent().message());
         }
@@ -98,6 +100,7 @@ public final class IdempotentParamExecuteHandler extends AbstractIdempotentExecu
 
     @Override
     public void exceptionProcessing() {
+        // 业务失败同样要释放锁，否则该请求会被自己锁死一段时间
         postProcessing();
     }
 }

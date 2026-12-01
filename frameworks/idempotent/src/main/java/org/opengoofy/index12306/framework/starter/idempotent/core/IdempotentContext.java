@@ -25,6 +25,10 @@ import java.util.Map;
 /**
  * 幂等上下文
  */
+/**
+ * 幂等上下文：在 AOP 的 handler 与 postProcessing/exceptionProcessing 之间传递锁对象或 wrapper。
+ * 必须是 ThreadLocal —— 一次请求一个线程，用共享变量会串味。
+ */
 public final class IdempotentContext {
     
     private static final ThreadLocal<Map<String, Object>> CONTEXT = new ThreadLocal<>();

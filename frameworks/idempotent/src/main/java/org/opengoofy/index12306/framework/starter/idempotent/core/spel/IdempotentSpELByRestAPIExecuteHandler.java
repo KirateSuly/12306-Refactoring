@@ -53,9 +53,11 @@ public final class IdempotentSpELByRestAPIExecuteHandler extends AbstractIdempot
     public void handler(IdempotentParamWrapper wrapper) {
         String uniqueKey = wrapper.getIdempotent().uniqueKeyPrefix() + wrapper.getLockKey();
         RLock lock = redissonClient.getLock(uniqueKey);
+        // 非阻塞：同一 key 已有请求在处理，立即失败并提示，不排队
         if (!lock.tryLock()) {
             throw new ClientException(wrapper.getIdempotent().message());
         }
+        // 锁交给 ThreadLocal，由 postProcessing/exceptionProcessing 统一释放
         IdempotentContext.put(LOCK, lock);
     }
 
@@ -65,6 +67,7 @@ public final class IdempotentSpELByRestAPIExecuteHandler extends AbstractIdempot
         try {
             lock = (RLock) IdempotentContext.getKey(LOCK);
         } finally {
+            // RESTAPI 场景：方法结束即释放锁，只防"同一时刻"的重复请求
             if (lock != null) {
                 lock.unlock();
             }

@@ -33,7 +33,7 @@ public interface IdempotentExecuteHandler {
     void handler(IdempotentParamWrapper wrapper);
 
     /**
-     * 执行幂等处理逻辑
+     * 执行幂等处理逻辑（模板方法：先 buildWrapper 组装参数，再交给 {@link #handler}）
      *
      * @param joinPoint  AOP 方法处理
      * @param idempotent 幂等注解
@@ -41,14 +41,16 @@ public interface IdempotentExecuteHandler {
     void execute(ProceedingJoinPoint joinPoint, Idempotent idempotent);
 
     /**
-     * 异常流程处理
+     * 异常流程处理：业务执行失败时回调。
+     * RESTAPI 场景释放锁；MQ 场景删除状态键，让 Broker 的重试能重新进来。
      */
     default void exceptionProcessing() {
 
     }
 
     /**
-     * 后置处理
+     * 后置处理：业务执行成功时回调。
+     * RESTAPI 场景释放锁；MQ 场景把状态改写为 CONSUMED 并保留一段时间，用于挡住后续重复投递。
      */
     default void postProcessing() {
 

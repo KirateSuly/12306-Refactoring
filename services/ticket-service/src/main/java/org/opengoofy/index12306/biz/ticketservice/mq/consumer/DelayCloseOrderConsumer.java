@@ -126,10 +126,12 @@ public class DelayCloseOrderConsumer implements RocketMQListener<MessageWrapper<
     @Value("${ticket.availability.cache-update.type:}")
     private String ticketAvailabilityCacheUpdateType;
 
-    // 幂等：同一条消息被"并发"消费时，后到的会直接抛异常跳过，避免两笔同时还原库存。
-    // 局限：IdempotentAspect 在方法成功/失败后都会 release 锁（postProcessing / exceptionProcessing），
-    // 所以它挡不住 RocketMQ 至少一次投递语义下的"成功后又重投一次"。
-    // 真正的幂等落点在订单状态机：closeTickOrder 第二次调用必然返回 false。
+    // 幂等（MQ 场景）：框架用 Lua SET NX GET PX 写入消费状态键，
+    //   - 值 CONSUMING("0")：上一条还在处理中 → 抛异常，让 MQ 延迟重试
+    //   - 值 CONSUMED("1") ：已处理完成 → 直接当成功丢弃，不重复执行业务
+    //   消费成功后 postProcessing 会把键覆盖为 CONSUMED 并保留 keyTimeout(7200s)，
+    //   所以 2 小时内的重复投递能被挡住；超过 2 小时后键过期，会重新消费。
+    // 最终兜底仍是订单状态机：closeTickOrder 第二次调用必然返回 false。
     @Idempotent(
             uniqueKeyPrefix = "index12306-ticket:delay_close_order:",
             key = "#delayCloseOrderEventMessageWrapper.getKeys()+'_'+#delayCloseOrderEventMessageWrapper.hashCode()",
