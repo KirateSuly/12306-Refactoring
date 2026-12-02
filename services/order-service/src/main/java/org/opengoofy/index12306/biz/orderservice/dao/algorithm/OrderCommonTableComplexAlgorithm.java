@@ -44,6 +44,7 @@ public class OrderCommonTableComplexAlgorithm implements ComplexKeysShardingAlgo
     public Collection<String> doSharding(Collection availableTargetNames, ComplexKeysShardingValue shardingValue) {
         Map<String, Collection<Comparable<?>>> columnNameAndShardingValuesMap = shardingValue.getColumnNameAndShardingValuesMap();
         Collection<String> result = new LinkedHashSet<>(availableTargetNames.size());
+        // 优先级：有 user_id 就用 user_id，否则用 order_sn
         if (CollUtil.isNotEmpty(columnNameAndShardingValuesMap)) {
             String userId = "user_id";
             Collection<Comparable<?>> customerUserIdCollection = columnNameAndShardingValuesMap.get(userId);
