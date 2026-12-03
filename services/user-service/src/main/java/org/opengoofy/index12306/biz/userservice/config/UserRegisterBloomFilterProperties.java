@@ -35,7 +35,7 @@ public final class UserRegisterBloomFilterProperties {
     private String name = "user_register_cache_penetration_bloom_filter";
 
     /**
-     * 每个元素的预期插入量
+     * 每个元素的预期插入量。示例值 64 仅够演示，实际用户数超过后会显著抬高误判率
      */
     private Long expectedInsertions = 64L;
 

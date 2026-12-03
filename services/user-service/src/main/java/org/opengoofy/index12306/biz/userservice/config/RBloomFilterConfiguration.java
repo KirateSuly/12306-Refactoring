@@ -31,7 +31,8 @@ import org.springframework.context.annotation.Configuration;
 public class RBloomFilterConfiguration {
 
     /**
-     * 防止用户注册缓存穿透的布隆过滤器
+     * 防止用户注册缓存穿透的布隆过滤器。
+     * tryInit 幂等：过滤器已存在时不会重建，容量只在首次创建时生效。
      */
     @Bean
     public RBloomFilter<String> userRegisterCachePenetrationBloomFilter(RedissonClient redissonClient, UserRegisterBloomFilterProperties userRegisterBloomFilterProperties) {

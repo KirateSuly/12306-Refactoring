@@ -72,6 +72,10 @@ public class GlobalExceptionHandler {
     /**
      * 拦截未捕获异常
      */
+    /**
+     * 兜底：所有未单独处理的异常都在这里收口。
+     * 注意 Sentinel 的 BlockException 也会落到这里，限流与真实故障对外都返回 B000001。
+     */
     @ExceptionHandler(value = Throwable.class)
     public Result defaultErrorHandler(HttpServletRequest request, Throwable throwable) {
         log.error("[{}] {} ", request.getMethod(), getUrl(request), throwable);

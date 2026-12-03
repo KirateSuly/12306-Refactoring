@@ -23,6 +23,7 @@ import org.opengoofy.index12306.framework.starter.designpattern.chain.AbstractCh
 
 /**
  * 用户注册责任链过滤器
+ * 执行顺序由各实现类的 getOrder() 决定：0 参数必填 → 1 用户名唯一 → 2 注销次数
  */
 public interface UserRegisterCreateChainFilter<T extends UserRegisterReqDTO> extends AbstractChainHandler<UserRegisterReqDTO> {
 

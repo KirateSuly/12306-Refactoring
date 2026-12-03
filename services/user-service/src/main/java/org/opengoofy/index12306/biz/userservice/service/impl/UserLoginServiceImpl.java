@@ -152,8 +152,13 @@ public class UserLoginServiceImpl implements UserLoginService {
         }
     }
 
+    /**
+     * 判断用户名是否可注册：布隆过滤器挡穿透，Redis Set 做精确判定。
+     * 返回值语义是"可注册"——布隆判定一定不存在时直接放行，不查库。
+     */
     @Override
     public Boolean hasUsername(String username) {
+        // 布隆只能回答"可能存在 / 一定不存在"，命中后仍需查精确集合
         boolean hasUsername = userRegisterCachePenetrationBloomFilter.contains(username);
         if (hasUsername) {
             StringRedisTemplate instance = (StringRedisTemplate) distributedCache.getInstance();
@@ -162,12 +167,17 @@ public class UserLoginServiceImpl implements UserLoginService {
         return true;
     }
 
+    /**
+     * 注册：责任链校验 → 用户名加锁 → 写 t_user / t_user_phone / t_user_mail → 加布隆。
+     * 不做"先查库再插入"：布隆挡掉绝大多数重复，剩余由唯一索引的 DuplicateKey 兜底。
+     */
     @Transactional(rollbackFor = Exception.class)
     @Override
     public UserRegisterRespDTO register(UserRegisterReqDTO requestParam) {
+        // 责任链：参数必填 → 用户名唯一 → 注销次数
         abstractChainContext.handler(UserChainMarkEnum.USER_REGISTER_FILTER.name(), requestParam);
         RLock lock = redissonClient.getLock(LOCK_USER_REGISTER + requestParam.getUsername());
-        boolean tryLock = lock.tryLock();
+        boolean tryLock = lock.tryLock();   // 同一用户名并发注册，只放行一个
         if (!tryLock) {
             throw new ServiceException(HAS_USERNAME_NOTNULL);
         }
@@ -178,6 +188,7 @@ public class UserLoginServiceImpl implements UserLoginService {
                     throw new ServiceException(USER_REGISTER_FAIL);
                 }
             } catch (DuplicateKeyException dke) {
+                // 布隆假阴性时仍会走到这里，由唯一索引兜底
                 log.error("用户名 [{}] 重复注册", requestParam.getUsername());
                 throw new ServiceException(HAS_USERNAME_NOTNULL);
             }

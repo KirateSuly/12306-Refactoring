@@ -145,12 +145,14 @@ public class StringRedisTemplateProxy implements DistributedCache {
     public <T> T safeGet(String key, Class<T> clazz, CacheLoader<T> cacheLoader, long timeout, TimeUnit timeUnit,
                          RBloomFilter<String> bloomFilter, CacheGetFilter<String> cacheGetFilter, CacheGetIfAbsent<String> cacheGetIfAbsent) {
         T result = get(key, clazz);
+        // 三道放行条件：命中非空值 / filter 认定空值合法 / 布隆判定一定不存在
         // 缓存结果不等于空或空字符串直接返回；通过函数判断是否返回空，为了适配布隆过滤器无法删除的场景；两者都不成立，判断布隆过滤器是否存在，不存在返回空
         if (!CacheUtil.isNullOrBlank(result)
                 || Optional.ofNullable(cacheGetFilter).map(each -> each.filter(key)).orElse(false)
                 || Optional.ofNullable(bloomFilter).map(each -> !each.contains(key)).orElse(false)) {
             return result;
         }
+        // 未命中：加锁回源，防止大量请求同时打穿到数据库（防击穿）
         RLock lock = redissonClient.getLock(SAFE_GET_DISTRIBUTED_LOCK_KEY_PREFIX + key);
         lock.lock();
         try {
@@ -208,6 +210,7 @@ public class StringRedisTemplateProxy implements DistributedCache {
 
     private <T> T loadAndSet(String key, CacheLoader<T> cacheLoader, long timeout, TimeUnit timeUnit, boolean safeFlag, RBloomFilter<String> bloomFilter) {
         T result = cacheLoader.load();
+        // 空结果不写缓存：这里的防穿透靠布隆过滤器 + cacheGetIfAbsent 回调，而不是空值缓存
         if (CacheUtil.isNullOrBlank(result)) {
             return result;
         }
